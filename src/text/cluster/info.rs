@@ -133,6 +133,9 @@ impl ClusterInfo {
             ' ' => self.set_space(Whitespace::Space),
             '\u{a0}' => self.set_space(Whitespace::NoBreakSpace),
             '\t' => self.set_space(Whitespace::Tab),
+            '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}' => {
+                self.set_space(Whitespace::Other);
+            }
             _ => {}
         }
     }
@@ -231,6 +234,40 @@ impl Whitespace {
             4 => Self::Newline,
             5 => Self::Other,
             _ => Self::None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{CharCluster, Parser, Token};
+    use super::Whitespace;
+    use crate::text::Script;
+
+    fn whitespace_of(script: Script, ch: char) -> Whitespace {
+        let token = Token {
+            ch,
+            len: ch.len_utf8() as u8,
+            info: ch.into(),
+            ..Default::default()
+        };
+        let mut parser = Parser::new(script, core::iter::once(token));
+        let mut cluster = CharCluster::new();
+        assert!(parser.next(&mut cluster));
+        cluster.info().whitespace()
+    }
+
+    #[test]
+    fn space_separators_are_other() {
+        for script in [Script::Latin, Script::Devanagari] {
+            assert_eq!(whitespace_of(script, '\u{3000}'), Whitespace::Other);
+            assert_eq!(whitespace_of(script, '\u{2003}'), Whitespace::Other);
+            assert_eq!(whitespace_of(script, '\u{202f}'), Whitespace::Other);
+            assert_eq!(whitespace_of(script, ' '), Whitespace::Space);
+            assert_eq!(whitespace_of(script, 'a'), Whitespace::None);
+            // Not space separators: unchanged.
+            assert_eq!(whitespace_of(script, '\u{200b}'), Whitespace::None);
+            assert_eq!(whitespace_of(script, '\u{2028}'), Whitespace::None);
         }
     }
 }
