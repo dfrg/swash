@@ -275,7 +275,8 @@ pub fn item_delta(
         let short_count = b.read::<u16>(data_base + 2)? as usize;
         let count = region_index_count;
         let base = data_base + 6 + count * 2;
-        let elem_len = (count - short_count) + short_count * 2;
+        // wordDeltaCount larger than regionIndexCount is not a usable row.
+        let elem_len = count.checked_sub(short_count)? + short_count * 2;
         let offset = base + inner * elem_len;
         (short_count, offset)
     };
@@ -341,7 +342,7 @@ fn metric_delta(
     if store == 0 {
         return None;
     }
-    store += base;
+    store = store.checked_add(base)?;
     let mut offset = b.read::<u32>(base as usize + which)? as usize;
     if offset == 0 {
         if which == 8 {
@@ -356,8 +357,9 @@ fn metric_delta(
     let bit_count = (format & 0xF) + 1;
     let entry_size = ((format & 0x30) >> 4) + 1;
     let base = offset + 4;
+    // mapCount 0 has no last entry to use as the fallback.
     let index = if glyph_id >= count {
-        count - 1
+        count.checked_sub(1)?
     } else {
         glyph_id
     } as usize;

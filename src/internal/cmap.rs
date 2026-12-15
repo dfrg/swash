@@ -96,7 +96,10 @@ pub fn map(data: &[u8], subtable: u32, format: u8, codepoint: u32) -> Option<u16
                 l = i + 1;
             } else {
                 let delta = unsafe { b.read_unchecked::<u32>(rec + 8) };
-                return Some((codepoint - start + delta) as u16);
+                // A sum that overflows, or does not fit in a glyph id, is unmapped.
+                return (codepoint - start)
+                    .checked_add(delta)
+                    .and_then(|glyph_id| u16::try_from(glyph_id).ok());
             }
         }
     }
@@ -178,9 +181,15 @@ pub fn enumerate(data: &[u8], subtable: u32, mut f: impl FnMut(u32, u16)) {
                 )
             };
             for codepoint in start..=end {
-                let id = (offset + codepoint - start) as u16;
-                if id != 0 {
-                    f(codepoint, id);
+                // Glyph ids are u16. An overflowing or truncated sum is not a
+                // real mapping, so it must not be reported.
+                if let Some(id) = (codepoint - start)
+                    .checked_add(offset)
+                    .and_then(|glyph_id| u16::try_from(glyph_id).ok())
+                {
+                    if id != 0 {
+                        f(codepoint, id);
+                    }
                 }
             }
         }

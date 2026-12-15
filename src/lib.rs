@@ -175,3 +175,6 @@ impl<'a> FontRef<'a> {
         Post::from_font(self)?.name(glyph_id)
     }
 }
+
+#[cfg(test)]
+mod tests;
