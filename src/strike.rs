@@ -298,7 +298,7 @@ pub enum BitmapFormat {
     Alpha(u8),
     /// Packed alpha mask with the specified number of bits.
     Packed(u8),
-    /// 32-bit RGBA color.
+    /// 32-bit BGRA color with premultiplied alpha.
     Color,
     /// PNG encoded.
     Png,
@@ -468,7 +468,21 @@ impl<'a> Bitmap<'a> {
             },
 
             BitmapFormat::Color => {
-                dst.copy_from_slice(src);
+                if src.len() < size {
+                    return false;
+                }
+                // Decode to straight RGBA, like PNG images.
+                for (dst, src) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+                    let alpha = src[3] as u16;
+                    let unpremultiply = |channel: u8| match alpha {
+                        0 => 0,
+                        _ => ((channel as u16 * 255 + alpha / 2) / alpha).min(255) as u8,
+                    };
+                    dst[0] = unpremultiply(src[2]);
+                    dst[1] = unpremultiply(src[1]);
+                    dst[2] = unpremultiply(src[0]);
+                    dst[3] = src[3];
+                }
             }
             BitmapFormat::Png => {
                 use super::scale::decode_png;
