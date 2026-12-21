@@ -833,3 +833,26 @@ fn get_metrics(
     }
     Some((width, height))
 }
+
+#[cfg(all(test, feature = "scale"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn color_bitmaps_decode_to_straight_rgba() {
+        let bitmap = Bitmap {
+            format: BitmapFormat::Color,
+            ppem: 16,
+            width: 3,
+            height: 1,
+            left: 0,
+            top: 1,
+            // Opaque red, green at half opacity (the example in the CBDT
+            // spec) and a transparent pixel, as premultiplied BGRA.
+            data: &[0, 0, 255, 255, 0, 128, 0, 128, 0, 0, 0, 0],
+        };
+        let mut decoded = [1; 12];
+        assert!(bitmap.decode(None, &mut decoded));
+        assert_eq!(decoded, [255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 0, 0]);
+    }
+}
