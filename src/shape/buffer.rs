@@ -470,7 +470,7 @@ pub fn reorder_myanmar(chars: &[Char], order: &mut Vec<usize>) {
         let k = ch.shape_class;
         if last_vblw && k == Anusvara {
             anus = match anus {
-                Some(r) => Some(r.start..i - r.start + 1),
+                Some(r) => Some(r.start..i + 1),
                 None => Some(i..i + 1),
             };
             ignored[i] = true;
@@ -492,7 +492,7 @@ pub fn reorder_myanmar(chars: &[Char], order: &mut Vec<usize>) {
             ignored[i] = true;
         } else if k == VPre {
             vpre = match vpre {
-                Some(r) => Some(r.start..i - r.start + 1),
+                Some(r) => Some(r.start..i + 1),
                 None => Some(i..i + 1),
             };
             ignored[i] = true;
@@ -589,14 +589,14 @@ pub fn reorder_complex(glyphs: &mut [GlyphData], buf: &mut Vec<GlyphData>, order
             }
             VPre => {
                 vpre = match vpre {
-                    Some(r) => Some(r.start..i - r.start + 1),
+                    Some(r) => Some(r.start..i + 1),
                     None => Some(i..i + 1),
                 };
                 ignored[i] = true;
             }
             VMPre => {
                 vmpre = match vmpre {
-                    Some(r) => Some(r.start..i - r.start + 1),
+                    Some(r) => Some(r.start..i + 1),
                     None => Some(i..i + 1),
                 };
                 ignored[i] = true;
@@ -674,6 +674,12 @@ pub fn reorder_complex(glyphs: &mut [GlyphData], buf: &mut Vec<GlyphData>, order
             }
         }
     }
+    // The first base is skipped above, so a reph that belongs after it has no place yet.
+    if last_base.is_some() && last_base == first_base {
+        if let Some(i) = reph {
+            order[j] = i;
+        }
+    }
     // Reorder glyphs
     buf.copy_from_slice(glyphs);
     for (i, j) in order.iter().enumerate() {
@@ -706,3 +712,36 @@ const JOIN_STATES: [[(u8, u8, u8); 6]; 7] = [
     // State 6: prev was DALATH/RISH, not willing to join. */
     [ (NONE_MASK,NONE_MASK,0), (NONE_MASK,ISOL_MASK,2), (NONE_MASK,ISOL_MASK,1), (NONE_MASK,ISOL_MASK,2), (NONE_MASK,FIN3_MASK,5), (NONE_MASK,ISOL_MASK,6), ]
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The new order of a cluster, with values of an earlier one still in the list.
+    fn reorder(classes: &[ShapeClass]) -> Vec<u16> {
+        let mut glyphs: Vec<_> = (0..)
+            .zip(classes)
+            .map(|(id, &char_class)| GlyphData {
+                id,
+                char_class,
+                ..Default::default()
+            })
+            .collect();
+        reorder_complex(&mut glyphs, &mut Vec::new(), &mut vec![99; 8]);
+        glyphs.iter().map(|g| g.id).collect()
+    }
+
+    #[test]
+    fn reph_with_a_single_base() {
+        use ShapeClass::*;
+        assert_eq!(reorder(&[Reph, Base]), [1, 0]);
+        assert_eq!(reorder(&[Reph, Base, Other]), [1, 2, 0]);
+    }
+
+    #[test]
+    fn several_vowel_signs_before_the_base() {
+        use ShapeClass::*;
+        assert_eq!(reorder(&[Base, VPre, VPre]), [1, 2, 0]);
+        assert_eq!(reorder(&[Base, Other, VMPre, VMPre]), [2, 3, 0, 1]);
+    }
+}
