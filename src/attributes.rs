@@ -148,6 +148,8 @@ impl Attributes {
         }
         let (style, req_style) = (self.style(), requested.style());
         if style != req_style {
+            // Positive `slnt` values lean counter-clockwise while positive CSS
+            // oblique angles lean clockwise, so angles are negated for `slnt`.
             match req_style {
                 Style::Normal => {}
                 Style::Italic => {
@@ -161,7 +163,7 @@ impl Attributes {
                         } else if self.has_oblique_variation() {
                             synth.vars[len] = Setting {
                                 tag: SLNT,
-                                value: 14.,
+                                value: -14.,
                             };
                             len += 1;
                         } else {
@@ -175,7 +177,7 @@ impl Attributes {
                         if self.has_oblique_variation() {
                             synth.vars[len] = Setting {
                                 tag: SLNT,
-                                value: degrees,
+                                value: -degrees,
                             };
                             len += 1;
                         } else if self.has_italic_variation() && degrees > 0. {
